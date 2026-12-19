@@ -1,0 +1,31 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Find project
+        run: |
+          if [ -z "$(find . -name 'settings.gradle*' -not -path './.git/*' | head -1)" ]; then
+            for z in *.zip; do [ -f "$z" ] && unzip -oq "$z"; done
+          fi
+          S=$(find . -name 'settings.gradle*' -not -path './.git/*' | head -1)
+          echo "PROJECT_DIR=$(dirname "$S")" >> "$GITHUB_ENV"
+      - name: Build
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          if [ -f gradlew ]; then chmod +x gradlew && ./gradlew assembleDebug --stacktrace; else gradle assembleDebug --stacktrace; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: APK
+          path: "**/build/outputs/apk/debug/*.apk"
